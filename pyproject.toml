@@ -4,15 +4,36 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nepali-banknote-scanner"
-version = "0.1.0"
-description = "Local, review-first OCR baseline for Nepali banknotes"
+version = "0.2.0"
+description = "Offline Nepali banknote verifier and 6-digit Devanagari serial number reader"
 readme = "README.md"
-requires-python = ">=3.13,<3.14"
+requires-python = ">=3.11"
 license = { file = "LICENSE" }
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "python-multipart>=0.0.20,<1",
+    "numpy>=2.0,<3",
+    "opencv-python>=4.10",
+    "Pillow>=11",
+    "torch>=2.6",
+    "torchvision>=0.21",
+    "ultralytics>=8.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "httpx>=0.28"]
+train = ["pyarrow>=18"]
+
+[project.scripts]
+nepali-banknote-scanner = "nepali_banknote_scanner.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+nepali_banknote_scanner = ["static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
-
-[tool.setuptools.packages.find]
-where = ["src"]

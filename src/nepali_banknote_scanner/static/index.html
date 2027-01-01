@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nepali Banknote Reader — Offline Serial Scanner</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --brand: #b91c1c;
+    --brand-2: #dc2626;
+    --blue: #1d4ed8;
+    --green: #15803d;
+    --green-bg: #ecfdf3;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --blue-bg: #eff6ff;
+    --radius: 16px;
+    --shadow: 0 10px 30px rgba(15, 23, 42, .08);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 500px at 10% -10%, #fee2e2 0%, transparent 55%),
+      radial-gradient(1000px 500px at 100% 0%, #dbeafe 0%, transparent 50%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  .devanagari { font-family: "Nirmala UI", "Noto Sans Devanagari", "Mangal", "Segoe UI", sans-serif; }
+  header {
+    max-width: 1120px; margin: 0 auto; padding: 28px 20px 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #991b1b, #dc2626); color: #fff; box-shadow: var(--shadow);
+  }
+  .brand h1 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+  .dot.ok { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .16); }
+  .dot.bad { background: #dc2626; }
+  main { max-width: 1120px; margin: 0 auto; padding: 16px 20px 48px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .card .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; line-height: 1.5; }
+  .dropzone {
+    border: 2px dashed #cbd5e1; border-radius: 14px; padding: 26px 18px; text-align: center;
+    background: var(--surface-2); transition: border-color .15s, background .15s; cursor: pointer;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--brand-2); background: #fff5f5; }
+  .dropzone .icon { font-size: 30px; line-height: 1; margin-bottom: 8px; }
+  .dropzone strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  .dropzone span { color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  button, .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 10px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px; transition: transform .05s, background .15s, border-color .15s;
+    text-decoration: none;
+  }
+  button:hover, .btn:hover { background: var(--surface-2); border-color: #cbd5e1; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: linear-gradient(135deg, #991b1b, #dc2626); color: #fff; border-color: transparent; }
+  button.primary:hover { filter: brightness(1.05); background: linear-gradient(135deg, #991b1b, #dc2626); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  input[type=file] { display: none; }
+  .tips { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+  .tips h3 { margin: 0 0 6px; font-size: 13px; }
+  .tips ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+  .preview { margin-top: 16px; display: none; }
+  .preview img { width: 100%; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  .spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .result-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 380px; color: var(--muted); text-align: center; gap: 8px; }
+  .result-empty svg { opacity: .5; }
+  .banner { border-radius: 14px; padding: 16px; border: 1px solid transparent; display: flex; gap: 12px; align-items: flex-start; }
+  .banner .badge-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: 0 0 auto; font-size: 18px; }
+  .banner h3 { margin: 0 0 3px; font-size: 16px; }
+  .banner p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+  .banner.green { background: var(--green-bg); border-color: #bbf7d0; color: #14532d; }
+  .banner.green .badge-icon { background: #16a34a; color: #fff; }
+  .banner.amber { background: var(--amber-bg); border-color: #fde68a; color: #78350f; }
+  .banner.amber .badge-icon { background: #d97706; color: #fff; }
+  .banner.red { background: var(--red-bg); border-color: #fecaca; color: #7f1d1d; }
+  .banner.red .badge-icon { background: #dc2626; color: #fff; }
+  .banner.blue { background: var(--blue-bg); border-color: #bfdbfe; color: #1e3a8a; }
+  .banner.blue .badge-icon { background: #2563eb; color: #fff; }
+  .serial-box {
+    margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    background: linear-gradient(180deg, #fff, #f8fafc);
+    display: none;
+  }
+  .serial-box.show { display: block; }
+  .serial-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .serial-main { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+  .serial-english { font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace; font-size: clamp(34px, 6vw, 52px); font-weight: 700; letter-spacing: .14em; color: #7f1d1d; line-height: 1; }
+  .serial-dev { font-size: 28px; color: #334155; }
+  .serial-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .chip { font-size: 12px; padding: 5px 9px; border-radius: 999px; background: #f1f5f9; color: #334155; border: 1px solid var(--line); }
+  .chip.good { background: var(--green-bg); color: #166534; border-color: #bbf7d0; }
+  .copy-btn { margin-left: auto; padding: 7px 10px; font-size: 12.5px; }
+  .meter { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .meter > div { height: 100%; width: 0; background: linear-gradient(90deg, #dc2626, #f59e0b, #16a34a); background-size: 800px 100%; border-radius: 999px; transition: width .4s ease; }
+  .annotated { margin-top: 14px; display: none; }
+  .annotated img { width: 100%; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  .details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .details summary:hover { color: var(--ink); }
+  .prob-row { display: grid; grid-template-columns: 130px 1fr 48px; gap: 8px; align-items: center; font-size: 12.5px; margin-top: 8px; }
+  .prob-row .bar { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .prob-row .bar > i { display: block; height: 100%; background: #64748b; border-radius: 999px; }
+  .prob-row.top .bar > i { background: var(--brand-2); }
+  .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .meta-grid b { color: var(--ink); font-weight: 600; }
+  .error { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--red-bg); color: #7f1d1d; border: 1px solid #fecaca; font-size: 13.5px; display: none; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 0 20px 36px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.01M18 15h.01"/></svg>
+    </div>
+    <div>
+      <h1>Nepali Banknote Reader</h1>
+      <p>Offline • Verifies Nepali notes • Reads the 6-digit Devanagari serial</p>
+    </div>
+  </div>
+  <div class="status-pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">Checking local models…</span></div>
+</header>
+
+<main>
+  <div class="grid">
+    <section class="card">
+      <h2>Scan a banknote</h2>
+      <p class="hint">Upload a photo of the front or back of a Nepali banknote. The image is processed on this machine only — nothing is uploaded to the internet.</p>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload banknote image">
+        <div class="icon">🖼️</div>
+        <strong>Drop an image here or click to browse</strong>
+        <span>JPG, PNG, WEBP or BMP · up to 15 MB</span>
+      </div>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/bmp">
+      <input type="file" id="cameraInput" accept="image/*" capture="environment">
+      <div class="actions">
+        <button class="primary" id="browseBtn">Choose image</button>
+        <button id="cameraBtn">Use camera</button>
+        <button id="resetBtn" disabled>Clear</button>
+      </div>
+      <div class="tips">
+        <h3>Tips for an accurate read</h3>
+        <ul>
+          <li>Keep the whole note in frame, including all four corners.</li>
+          <li>Hold the note flat; avoid glare and heavy shadows.</li>
+          <li>Both serial corners are printed at the bottom of the front side.</li>
+          <li>If you scanned the back, the app will ask you to turn it around.</li>
+        </ul>
+      </div>
+      <div class="preview" id="preview"><img id="previewImg" alt="Uploaded banknote"></div>
+    </section>
+
+    <section class="card" id="resultCard">
+      <h2>Result</h2>
+      <div class="result-empty" id="resultEmpty">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+        <div><strong>No image scanned yet</strong><br>Choose a photo to verify the note and read its serial number.</div>
+      </div>
+      <div id="resultContent" style="display:none">
+        <div class="banner" id="banner">
+          <div class="badge-icon" id="bannerIcon">✓</div>
+          <div>
+            <h3 id="bannerTitle">—</h3>
+            <p id="bannerMessage">—</p>
+          </div>
+        </div>
+        <div class="serial-box" id="serialBox">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="serial-label">Serial number</div>
+            <button class="copy-btn" id="copyBtn" title="Copy serial number">Copy</button>
+          </div>
+          <div class="serial-main">
+            <div class="serial-english" id="serialEnglish">000000</div>
+            <div class="serial-dev devanagari" id="serialDev">००००००</div>
+          </div>
+          <div class="serial-meta" id="serialMeta"></div>
+          <div class="meter" title="Reading confidence"><div id="confBar"></div></div>
+        </div>
+        <div class="annotated" id="annotated"><img id="annotatedImg" alt="Annotated scan"></div>
+        <details class="details">
+          <summary>Technical details</summary>
+          <div id="probList"></div>
+          <div class="meta-grid" id="metaGrid"></div>
+        </details>
+      </div>
+      <div class="error" id="errorBox"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  Runs fully offline with local YOLO digit detection and CNN verification · API: <code>POST /api/scan</code> · Docs: <a href="/docs">/docs</a>
+</footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const dropzone = $("dropzone"), fileInput = $("fileInput"), cameraInput = $("cameraInput");
+  const browseBtn = $("browseBtn"), cameraBtn = $("cameraBtn"), resetBtn = $("resetBtn");
+  const preview = $("preview"), previewImg = $("previewImg");
+  const resultEmpty = $("resultEmpty"), resultContent = $("resultContent"), errorBox = $("errorBox");
+  let lastResult = null;
+  let busy = false;
+
+  async function checkHealth() {
+    try {
+      const res = await fetch("/api/health");
+      const data = await res.json();
+      const dot = $("statusDot"), text = $("statusText");
+      if (data.status === "ok") {
+        dot.className = "dot ok";
+        const dev = data.device === "cuda" ? "GPU" : "CPU";
+        text.textContent = `Offline • models ready • ${dev}`;
+      } else {
+        dot.className = "dot bad";
+        text.textContent = "Models missing — see README to train/download checkpoints";
+      }
+    } catch (e) {
+      $("statusDot").className = "dot bad";
+      $("statusText").textContent = "Server not reachable";
+    }
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = "block";
+  }
+  function clearError() { errorBox.style.display = "none"; }
+
+  function setBusy(isBusy) {
+    busy = isBusy;
+    browseBtn.disabled = isBusy;
+    cameraBtn.disabled = isBusy;
+    resetBtn.disabled = isBusy && !previewImg.src;
+    if (isBusy) {
+      browseBtn.innerHTML = '<span class="spinner"></span> Scanning…';
+    } else {
+      browseBtn.textContent = "Choose image";
+      resetBtn.disabled = !previewImg.src;
+    }
+  }
+
+  function chooseFile(file) {
+    if (!file || busy) return;
+    clearError();
+    previewImg.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+    resetBtn.disabled = false;
+    scanFile(file);
+  }
+
+  async function scanFile(file) {
+    setBusy(true);
+    resultEmpty.style.display = "none";
+    resultContent.style.display = "none";
+    const form = new FormData();
+    form.append("image", file, file.name || "upload.jpg");
+    try {
+      const res = await fetch("/api/scan?include_annotated=true", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || `Request failed (${res.status})`);
+      }
+      lastResult = data;
+      render(data);
+    } catch (err) {
+      resultEmpty.style.display = "flex";
+      resultEmpty.innerHTML = "<div><strong>Scan failed</strong><br>" + escapeHtml(err.message || String(err)) + "</div>";
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function render(data) {
+    resultContent.style.display = "block";
+    const banner = $("banner"), icon = $("bannerIcon"), title = $("bannerTitle"), msg = $("bannerMessage");
+    const serial = data.serial || {};
+    let tone = "red", ic = "✕", heading = "Not a Nepali banknote";
+    if (data.action === "read_serial") { tone = "green"; ic = "✓"; heading = "Nepali banknote front detected"; }
+    else if (data.action === "turn_around") { tone = "amber"; ic = "↻"; heading = "Back side detected — turn around"; }
+    else if (data.action === "retake") { tone = "blue"; ic = "↻"; heading = "Front side detected — serial unreadable"; }
+    else if (data.classification && data.classification.label === "other_banknote") { heading = "Not a Nepali banknote"; }
+    else { heading = "No Nepali banknote detected"; }
+    banner.className = "banner " + tone;
+    icon.textContent = ic;
+    title.textContent = heading;
+    msg.textContent = data.message || "";
+
+    const serialBox = $("serialBox");
+    if (serial.valid) {
+      serialBox.classList.add("show");
+      $("serialEnglish").textContent = serial.english;
+      $("serialDev").textContent = serial.devanagari;
+      const meta = $("serialMeta");
+      meta.innerHTML = "";
+      const chips = [
+        serial.corners === "both" ? ["Both corners agree", "good"] : ["Single corner", ""],
+        [serial.view ? serial.view.replace("_", " · ") : "view n/a", ""],
+        ["Confidence " + Math.round((serial.confidence || 0) * 100) + "%", "good"],
+      ];
+      for (const [text, cls] of chips) {
+        const span = document.createElement("span");
+        span.className = "chip " + cls;
+        span.textContent = text;
+        meta.appendChild(span);
+      }
+      $("confBar").style.width = Math.max(4, Math.min(100, Math.round((serial.confidence || 0) * 100))) + "%";
+    } else {
+      serialBox.classList.remove("show");
+    }
+
+    const annotated = $("annotated");
+    if (data.annotated_image) {
+      $("annotatedImg").src = data.annotated_image;
+      annotated.style.display = "block";
+    } else {
+      annotated.style.display = "none";
+    }
+
+    const probs = (data.classification && data.classification.probabilities) || {};
+    const entries = Object.entries(probs).sort((a, b) => b[1] - a[1]);
+    const probList = $("probList");
+    probList.innerHTML = "";
+    const labels = { nepali_front: "Nepali front", nepali_back: "Nepali back", other_banknote: "Other banknote", not_note: "Not a banknote" };
+    for (const [key, value] of entries) {
+      const row = document.createElement("div");
+      row.className = "prob-row" + (key === data.classification.label ? " top" : "");
+      row.innerHTML = `<span>${escapeHtml(labels[key] || key)}</span><span class="bar"><i style="width:${Math.round(value * 100)}%"></i></span><span style="text-align:right">${(value * 100).toFixed(1)}%</span>`;
+      probList.appendChild(row);
+    }
+    const det = data.detection || {};
+    const grid = $("metaGrid");
+    grid.innerHTML = "";
+    const pairs = [
+      ["Classification", `${data.classification.label} (${(data.classification.confidence * 100).toFixed(1)}%)`],
+      ["Note localization", `${det.method || "n/a"}${det.detected_note ? " (quad)" : ""}`],
+      ["Rectified size", (det.rectified_size || []).join(" × ") + " px"],
+      ["Processing time", (data.elapsed_ms != null ? data.elapsed_ms + " ms" : "n/a")],
+      ["Serial status", serial.status || "n/a"],
+      ["Candidates seen", (serial.candidates || []).length ? serial.candidates.map(c => c.ascii).join(", ") : "—"],
+    ];
+    for (const [k, v] of pairs) {
+      const div = document.createElement("div");
+      div.innerHTML = `${escapeHtml(k)}: <b>${escapeHtml(v)}</b>`;
+      grid.appendChild(div);
+    }
+  }
+
+  dropzone.addEventListener("click", () => !busy && fileInput.click());
+  dropzone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!busy) fileInput.click(); } });
+  browseBtn.addEventListener("click", () => !busy && fileInput.click());
+  cameraBtn.addEventListener("click", () => !busy && cameraInput.click());
+  fileInput.addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) chooseFile(f); e.target.value = ""; });
+  cameraInput.addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) chooseFile(f); e.target.value = ""; });
+  ["dragenter", "dragover"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove("drag"); }));
+  dropzone.addEventListener("drop", (e) => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) chooseFile(files[0]);
+  });
+  document.addEventListener("paste", (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) chooseFile(file);
+        break;
+      }
+    }
+  });
+  resetBtn.addEventListener("click", () => {
+    if (busy) return;
+    preview.style.display = "none";
+    previewImg.removeAttribute("src");
+    resultContent.style.display = "none";
+    resultEmpty.style.display = "flex";
+    resultEmpty.innerHTML = '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg><div><strong>No image scanned yet</strong><br>Choose a photo to verify the note and read its serial number.</div>';
+    clearError();
+    resetBtn.disabled = true;
+    fileInput.value = "";
+  });
+  $("copyBtn").addEventListener("click", async () => {
+    if (!lastResult || !lastResult.serial || !lastResult.serial.english) return;
+    try {
+      await navigator.clipboard.writeText(lastResult.serial.english);
+      const btn = $("copyBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy"), 1200);
+    } catch (e) {}
+  });
+
+  checkHealth();
+})();
+</script>
+</body>
+</html>
