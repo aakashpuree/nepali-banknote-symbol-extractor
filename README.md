@@ -15,6 +15,10 @@ photo of a Nepali banknote and it will:
 Everything runs **locally and offline** once the Python environment and the
 three model checkpoints are in place. No image ever leaves the machine.
 
+The complete evaluation report — test protocol, per-image score tables, model
+validation scores, failure analysis and exact commands to reproduce every
+number — is in **[RESULTS.md](RESULTS.md)**.
+
 The repository contains the complete pipeline — model inference, a local web
 UI and JSON API, a CLI, the data preparation scripts, and the training and
 evaluation code for all three models (note classifier, YOLO digit detector and
@@ -415,6 +419,9 @@ checkpoints in `models/checkpoints/` on the frozen split and external test
 sets (RTX 5050 Laptop, CUDA).  The 13 held-out real notes were never used for
 training or checkpoint selection and are scanned only for evaluation.
 
+The test protocol, per-image results, all failure cases and the commands used
+to produce these scores are documented in **[RESULTS.md](RESULTS.md)**.
+
 ### End-to-end pipeline
 
 | Evaluation | Test set | Result |
@@ -441,15 +448,19 @@ returned as `retake` rather than guessed.
 | Digit detector (`digit_detector.pt`, fine-tuned on synthetic + real strips) | combined val (317 strips: synthetic + mined real) | precision 0.974, recall 0.982, mAP50 0.982, mAP50-95 0.897 |
 | | synthetic val (300 strips) | mAP50 0.997, mAP50-95 0.909 |
 | Glyph CNN (`digit_classifier.pt`, trained on synthetic + verified real glyphs) | synthetic glyph val (625 crops) | 98.4% (615/625) |
-| | mined real glyph val (84 crops from validation notes) | 97.6% (82/84; both errors २→८) |
+| | mined real-glyph val (84 crops from 6 internal validation notes in the training pool, not the held-out test) | 97.6% (82/84; both errors २→८) |
 
 The detector was initialised from the synthetic-strip checkpoint and fine-tuned
 for 10 epochs on the merged dataset; its synthetic-strip accuracy is preserved
 while real-strip detections become much more reliable (`6/13` → `11/13` exact
 serials on the held-out notes with the same grouping and confidence logic).
 The glyph CNN was retrained from scratch for 16 epochs on synthetic glyphs plus
-verified real glyphs (repeated 3×), improving held-out real-glyph accuracy from
-88.1% to 97.6%.
+verified real glyphs from the inner training split (repeated 3×). On the
+internal real-glyph validation set the synthetic-v2 checkpoint already scored
+82/84 (97.6%); the current checkpoint keeps 97.6% (82/84) and improves
+real-glyph training accuracy from 92.6% (400/432) to 96.5% (417/432) and
+synthetic-glyph validation from 97.6% to 98.4% (615/625). The older v1
+checkpoint scored 84.5% (71/84) on the internal real-glyph validation set.
 
 ---
 
@@ -498,7 +509,8 @@ artifacts/             training logs, metrics, evaluation reports, previews
 38 tests cover Devanagari digit conversion and 6-digit validation, geometry and
 strip views, serial grouping/voting/ambiguity rules, pipeline decisions
 (front/back/foreign/non-note/unreadable/leading zeroes) and the FastAPI
-endpoints.
+endpoints.  The end-to-end evaluation command, per-image tables and failure
+analysis are in [RESULTS.md](RESULTS.md).
 
 ---
 
