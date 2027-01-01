@@ -1,14 +1,34 @@
+# Python
 .venv/
 .tools/
 __pycache__/
 *.py[cod]
+*.egg-info/
+src/*.egg-info/
 .pytest_cache/
 .ruff_cache/
-artifacts/inventory/*.json
-artifacts/ocr/
-artifacts/api.*.log
-models/checkpoints/*
-!models/checkpoints/.gitkeep
-src/*.egg-info/
+
+# Datasets (download / regenerate with scripts, see data/README.md)
+data/raw/
+data/cropped_raw/
+data/external/
+data/generated/
 data/annotations/*.txt
 data/annotations/*.json
+
+# Model weights (release checkpoints are attached separately)
+models/checkpoints/*
+!models/checkpoints/.gitkeep
+models/clip/
+models/fonts/
+models/torch_cache/
+models/runs/
+yolo11s.pt
+*.pt
+*.onnx
+
+# Generated artifacts, logs, previews and one-off debug files
+artifacts/
+
+# Local reference material
+pdf-nepali-currency-recognition-with-yolov7_compress.pdf

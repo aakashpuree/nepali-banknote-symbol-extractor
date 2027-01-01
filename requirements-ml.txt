@@ -1,0 +1,8 @@
+# Model inference + training dependencies (install after requirements.txt).
+# For CUDA on Windows/Linux, install torch/torchvision from the matching
+# PyTorch wheel index first, e.g.:
+#   pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0
+torchvision==0.26.0
+ultralytics==8.4.266
+pyarrow>=18
